@@ -190,3 +190,4 @@ if (cmd === '!топ') {
   });
 }
 start();
+require('http').createServer((req,res)=>{res.end('bot ok')}).listen(process.env.PORT || 10000);
