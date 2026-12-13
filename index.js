@@ -100,7 +100,8 @@ if (!meta2 || meta2.subject !== "☆ moonkids | flood! ☆") return;
     if (cmd === '!варн') {
       if (!mentioned) return reply('Кого варнить? !варн @ник');
       const t = getUser(mentioned); t.warns++; save();
-      if (t.warns >= 3) { t.warns = 0; db.muted[mentioned] = Date.now() + 3600000; save(); reply(`${getName(mentioned)} получил 3/3 варна → мут на 1 час`); }
+      if (t.warns >= 5) { t.warns = 0; try { await sock.groupParticipantsUpdate(jid, [mentioned], 'remove'); } catch(e){} reply(`${getName(mentioned)} получил 5/5 варнов — БАН!`); save();ц вы 
+      
       else reply(`${getName(mentioned)} получил варн: ${t.warns}/3`);
     }
     if (cmd === '!мут') {
@@ -118,7 +119,72 @@ if (!meta2 || meta2.subject !== "☆ moonkids | flood! ☆") return;
       if (!mentioned) return reply('Кого банить?');
       try { await sock.groupParticipantsUpdate(jid, [mentioned], 'remove'); reply(`${getName(mentioned)} забанен`); } catch { reply('Не могу кикнуть, дай боту админку'); }
     }
-    if (cmd === '!помощь' || cmd === '!меню') {
+   if (cmd === '!пред') {
+  if (!mentioned) return reply('Кого предить? Пример: !пред @кто-то');
+  const t = getUser(mentioned); t.warns++; save();
+  if (t.warns >= 5) { t.warns = 0; save(); await sock.groupParticipantsUpdate(jid, [mentioned], 'remove').catch(()=>{}); return reply(`${getName(mentioned)} получил 5/5 предов — БАН!`); }
+  else reply(`${getName(mentioned)} получил пред ${t.warns}/5`);
+}
+if (cmd === '!шип') {
+  if (!mentioned) return reply('Кого шипперить? Пример: !шип @кто-то');
+  const proc = Math.floor(Math.random() * 101);
+  return reply(`💘 ШИП\n${getName(sender)} + ${getName(mentioned)} = ${proc}%\n${proc > 80 ? 'Идеальная пара! 💍' : proc > 50 ? 'Неплохо ✨' : 'Дружба тоже хорошо 😅'}`);
+}
+if (cmd === '!рест') {
+  if (!mentioned) return reply('Пример: !рест @кто-то 30');
+  const min = parseInt(args[2]) || 30;
+  db.muted[mentioned] = Date.now() + min * 60000; save();
+  reply(`${getName(mentioned)} в ресте на ${min} мин. Причина: ${args.slice(3).join(' ') || 'отдохни'}`);
+}
+if (cmd === '!калл') {
+  const phrase = args.slice(1).join(' ') || 'сбор!';
+  const all = meta2.participants.map(p => p.id);
+  return sock.sendMessage(jid, { text: `📢 КАЛЛ: ${phrase}\n${all.map(id => '@'+id.split('@')[0]).join(' ')}`, mentions: all });
+}
+ if (cmd === '!профиль') {
+  const target = mentioned || sender;
+  const t = getUser(target);
+  return reply(`👤 Профиль ${getName(target)}\n⚠️ Варны: ${t.warns || 0}/5\n💰 Баланс: ${t.coins || 0} монет\n💬 Сообщений: ${t.msgs || 0}\n${t.vip ? '👑 VIP: да' : ''}`);
+}
+if (cmd === '!мут') {
+  if (!mentioned) return reply('Кого мутить? Пример: !мут @кто-то');
+  db.muted[mentioned] = Date.now() + 365*24*60*60000; save();
+  return reply(`${getName(mentioned)} в муте. Чтобы снять: !размут @кто-то`);
+}
+if (cmd === '!размут') {
+  if (!mentioned) return reply('Кого размутить? Пример: !размут @кто-то');
+  delete db.muted[mentioned]; save();
+  return reply(`${getName(mentioned)} размучен ✅`);
+}
+if (cmd === '!баланс') {
+  const target = mentioned || sender;
+  const t = getUser(target);
+  return reply(`💰 Баланс ${getName(target)}: ${t.coins || 0} монет`);
+}
+if (cmd === '!ежедневка') {
+  const t = getUser(sender);
+  const today = new Date().toDateString();
+  if (t.lastDaily === today) return reply('Ты уже забирал ежедневку сегодня! Приходи завтра ✨');
+  t.lastDaily = today; t.coins = (t.coins || 0) + 100; save();
+  return reply(`+100 монет! 💰 Твой баланс: ${t.coins} монет`);
+}
+if (cmd === '!магазин') {
+  return reply(`🛒 МАГАЗИН:\n1. 👑 VIP — 500 монет | !купить 1\n2. 🎨 Цветной ник — 200 монет | !купить 2\n3. 🛡 Защита от варна — 300 монет | !купить 3\n\nБаланс: !баланс`);
+}
+if (cmd === '!купить') {
+  const t = getUser(sender); t.coins = t.coins || 0;
+  const n = args[1];
+  if (n === '1' && t.coins >= 500) { t.coins -= 500; t.vip = true; save(); return reply('Ты купил 👑 VIP!'); }
+  if (n === '2' && t.coins >= 200) { t.coins -= 200; t.color = true; save(); return reply('Ты купил 🎨 Цветной ник!'); }
+  if (n === '3' && t.coins >= 300) { t.coins -= 300; t.shield = (t.shield || 0) + 1; save(); return reply('Ты купил 🛡 Защиту от варна!'); }
+  return reply('Не хватает монет или нет такого товара. Смотри !магазин, баланс: !баланс');
+}
+if (cmd === '!топ') {
+  const all = Object.entries(db.users || {}).map(([id, u]) => ({ id, msgs: u.msgs || 0 })).sort((a,b) => b.msgs - a.msgs).slice(0, 10);
+  if (!all.length) return reply('Пока нет данных для топа');
+  return reply(`🏆 ТОП ПО СООБЩЕНИЯМ:\n` + all.map((u,i) => `${i+1}. ${getName(u.id)} — ${u.msgs} сообщ.`).join('\n'));
+}
+    if (cmd === '!помощь' || cmd === '!меню') {if (cmd === '!помощь' || cmd === '!меню') {
       reply('Команды moonkids:\n!профиль, !топ, !брак @, !да / !нет, !пара, !пары, !развод\nДля админов: !варн @, !мут @ 10, !размут @, !бан @');
     }
   });
