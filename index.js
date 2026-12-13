@@ -32,6 +32,8 @@ async function start() {
     if (!m.message || m.key.fromMe) return;
     const jid = m.key.remoteJid;
     if (!jid.endsWith('@g.us')) return;
+    const meta2 = await sock.groupMetadata(jid).catch(() => null);
+if (!meta2 || meta2.subject !== "☆ moonkids | flood! ☆") return;
     const sender = m.key.participant || m.key.remoteJid;
     const text = m.message.conversation || m.message.extendedTextMessage?.text || '';
     if (!text) return;
